@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASCII 플레이어</title>
+<style>
+:root{color-scheme:light;--paper:#f5f2e9;--ink:#182b25;--muted:#526158;--line:#d8d8c9;--green:#21493b;--dark:#111f1a;--gold:#e4bc71}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,sans-serif;line-height:1.55}
+button,input{font:inherit}
+button,.button{cursor:pointer}
+button:focus-visible,.button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #a46b28;outline-offset:3px}
+.shell{max-width:1400px;width:calc(100% - 80px);margin:auto}
+header{display:flex;align-items:center;gap:12px;height:71px;border-bottom:1px solid var(--line)}
+.logo{display:grid;place-items:center;width:32px;height:32px;border-radius:7px;background:#1c4035;color:#e6d39c;font:700 16px Consolas,monospace}
+.brand{font:700 14px Consolas,monospace;letter-spacing:.13em}
+main{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:clamp(24px,4vw,66px);max-width:990px;margin:auto;padding:28px 0}
+aside{min-width:0;padding-top:12px}
+h1{font-size:clamp(2rem,4vw,4rem);line-height:1.05;letter-spacing:-.075em;margin:0 0 15px}
+.intro{color:var(--muted);max-width:20em;word-break:keep-all;margin:0 0 28px}
+.drop{display:grid;justify-items:center;gap:11px;text-align:center;padding:23px 14px;border:1px dashed #8d9a8a;border-radius:12px;background:#fbf8ef;transition:background .15s}
+.drop.active{border-color:var(--green);background:#e1ecde}
+.drop-icon{font:700 17px Consolas,monospace;background:#e9ebdd;border-radius:6px;padding:6px 9px;color:var(--green)}
+.drop p{margin:0;color:var(--muted);font-size:.875rem}
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:8px 16px;border:1px solid transparent;border-radius:7px;font-size:.9rem;font-weight:650;text-decoration:none}
+.primary{background:var(--green);color:white}
+.primary:hover{background:#315c4b}
+.secondary{background:transparent;border-color:#abb5a5;color:#23392f}
+.secondary:hover{background:#e6eadf}
+.sample-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.status{display:block;min-height:2.8em;margin:12px 0 0;color:var(--muted);font-size:.875rem;overflow-wrap:anywhere}
+.status.error{color:#943328}
+.viewer{width:min(100%,540px,max(328px,calc((100svh - 163px) * .5625)));min-width:0;justify-self:center;overflow:hidden;border:1px solid #36483b;border-radius:13px;background:var(--dark);color:#eee6d0;box-shadow:0 14px 43px #263c2724}
+.viewer-head{min-height:53px;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 17px;border-bottom:1px solid #344437}
+.scene-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1rem;margin:0}
+.mode{white-space:nowrap;color:#bdcaaa;font-size:.76rem}
+/* The ratio applies to the image and code together; browser controls sit outside. */
+.reel{width:100%;aspect-ratio:9/16;display:grid;grid-template-rows:70% 30%;overflow:hidden;container-type:inline-size;background:#0a1713}
+.canvas-wrap{background:#0a1713;overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+.code-playback{display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#111e19;border-top:1px solid #40584a;padding:3.1cqw 4.2cqw;color:#c7ddc9}
+.code-head{display:flex;align-items:center;justify-content:space-between;gap:3cqw;margin-bottom:2cqw;font:650 clamp(10px,3.1cqw,16px)/1.25 Consolas,monospace}
+.code-head h3{font:inherit;color:#f1e7cd;margin:0}
+.code-time{color:#a7c2a9;white-space:nowrap}
+.code-playback pre{flex:1;min-height:0;padding:0;margin:0;color:#b7c5c1;max-height:none;overflow:hidden;font:clamp(9px,2.55cqw,14px)/1.43 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.code-line{display:block;min-height:1.43em}
+.code-active{background:#26392b;box-shadow:inset 2px 0 #c3d8a7}
+.token-key{color:#94d4fa}
+.token-string{color:#b7e18e}
+.token-number{color:#ffcc87}
+.token-literal{color:#dfa9eb}
+@media(max-width:830px){.viewer{width:min(100%,440px)}}
+.controls{display:grid;grid-template-columns:auto auto minmax(50px,1fr) auto;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid #344437}
+.controls button{color:#eae5d2;border:1px solid #536457;background:#1c2f26;white-space:nowrap}
+.controls button:hover{background:#30483a}
+.controls input{margin:0;width:100%;accent-color:var(--gold);cursor:pointer}
+.controls output{color:#d3d8bd;font: .78rem Consolas,monospace;white-space:nowrap}
+details{border-top:1px solid #344437}
+summary{cursor:pointer;padding:11px 16px;color:#dbe3c9;font-size:.875rem}
+pre{margin:0;max-height:250px;padding:6px 16px 16px;overflow:auto;color:#b6d8bf;font: .8rem/1.6 Consolas,monospace;tab-size:2}
+@media(max-width:830px){.shell{width:calc(100% - 36px)}main{grid-template-columns:1fr;gap:22px;padding:22px 0}aside{padding:0}.intro{max-width:none;margin-bottom:16px}.drop{padding:15px;display:flex;flex-wrap:wrap;justify-content:center}.status{min-height:0}}
+@media(max-width:440px){.shell{width:calc(100% - 22px)}.controls{padding:8px;gap:6px}.controls .button{padding:6px 8px;min-height:36px;font-size:.8rem}.viewer-head{padding:9px 11px}.mode{font-size:.67rem}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header><span class="logo" aria-hidden="true">{ }</span><span class="brand">ASCII STUDIO</span></header>
+<main>
+<aside>
+<h1>ASCII<br>플레이어</h1>
+<p class="intro">장면이 담긴 JSON 파일을 열면 문자로 그린 3D 애니메이션이 재생돼요.</p>
+<div class="drop" id="drop">
+  <span class="drop-icon" aria-hidden="true">.json</span>
+  <p>파일을 여기에 놓거나 선택하세요.</p>
+  <button class="button primary" id="choose" type="button">JSON 파일 열기</button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</div>
+<div class="sample-actions">
+  <button class="button secondary" id="sample" type="button">샘플 재생</button>
+  <button class="button secondary" id="download" type="button">샘플 JSON 받기</button>
+</div>
+<output class="status" id="status" aria-live="polite"></output>
+</aside>
+<section class="viewer" aria-label="3D 아스키 재생 화면">
+<div class="viewer-head"><h2 class="scene-title" id="title"></h2><span class="mode" id="mode"></span></div>
+<div class="reel" id="reel" aria-label="9:16 릴스 프레임">
+  <div class="canvas-wrap"><canvas id="canvas" width="540" height="672" role="img" aria-label="컬러 문자로 그린 3D 애니메이션"></canvas></div>
+  <section class="code-playback" aria-labelledby="reel-code-title">
+    <div class="code-head"><h3 id="reel-code-title">장면 JSON</h3><span class="code-time" id="reel-code-time"></span></div>
+    <pre id="reel-code-window" aria-label="순서대로 출력되는 JSON"><code id="reel-code"></code></pre>
+  </section>
+</div>
+<div class="controls">
+  <button class="button" id="play" type="button">일시정지</button>
+  <button class="button" id="restart" type="button">다시 보기</button>
+  <input id="seek" type="range" min="0" max="1" step=".01" value="0" aria-label="재생 위치">
+  <output id="clock" for="seek">0.0초</output>
+</div>
+<details id="source"><summary>장면 JSON 보기</summary><pre id="json" tabindex="0"></pre></details>
+</section>
+</main>
+</div>
+<script>
+'use strict';
+
+const byId = id => document.getElementById(id);
+const canvas = byId('canvas');
+const ctx = canvas.getContext('2d');
+const canvasWidth = canvas.width;
+const canvasHeight = canvas.height;
+const cellWidth = 7;
+const cellHeight = 8;
+const columns = Math.floor(canvasWidth / cellWidth);
+const rows = Math.floor(canvasHeight / cellHeight);
+const capacity = columns * rows;
+const depthBuffer = new Float32Array(capacity);
+const toneBuffer = new Uint8Array(capacity);
+const occupied = new Int32Array(capacity);
+const materialBuffer = new Array(capacity);
+const glyphBuffer = new Uint8Array(capacity);
+const tau = Math.PI * 2;
+const radians = angle => angle * Math.PI / 180;
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const mixed = (a,b,t) => a + (b-a)*t;
+const supported = new Set(['group','box','cone','sphere','cylinder','torus','foliage']);
+const tracks = new Set(['position','rotation','scale']);
+const easing = {
+  linear:t => t,
+  smooth:t => t*t*(3-2*t),
+  pop:t => { const x=t-1; return 1+2.7*x*x*x+1.7*x*x; },
+  step:t => t === 1 ? 1 : 0
+};
+
+function demoScene() {
+  const objects = [];
+  const timeline = [];
+  const add = (id, shape, options = {}) => objects.push({id,shape,...options});
+  const motion = (id, property, frames) => timeline.push({id,property,frames});
+  add('gift','box',{size:[1.58,.50,1.37],position:[0,.25,0],rotation:[0,-13,0],color:'#c95853',glyphs:'.:=+'});
+  add('ribbon-x','box',{size:[.18,.52,1.4],position:[0,.26,0],rotation:[0,-13,0],color:'#e2bb67',glyphs:'.:|+'});
+  add('ribbon-z','box',{size:[1.61,.52,.15],position:[0,.26,0],rotation:[0,-13,0],color:'#e2bb67'});
+  add('hinge','group',{position:[0,.50,-.66]});
+  add('lid','box',{parent:'hinge',size:[1.63,.11,1.42],position:[0,.055,.66],color:'#e07663',glyphs:'.:=+'});
+  motion('hinge','rotation',[[0,[0,0,0]],[.55,[0,0,0]],[1.35,[-111,0,0],'pop']]);
+  add('tree','group',{position:[0,.38,0]});
+  motion('tree','rotation',[[0,[0,-22,0]],[4,[0,0,0],'smooth'],[13,[0,360,0]]]);
+  add('trunk','cylinder',{parent:'tree',size:[.29,.8,.29],position:[0,.43,0],color:'#966248',glyphs:'.:|+'});
+  motion('trunk','scale',[[0,[.01,.01,.01]],[.75,[.01,.01,.01]],[1.5,[1,1,1],'pop']]);
+  const layers = [
+    {y:1.14,w:3.42,h:1.40}, {y:1.76,w:2.88,h:1.37},
+    {y:2.39,w:2.30,h:1.31}, {y:2.97,w:1.68,h:1.18},
+    {y:3.47,w:1.03,h:1.09}
+  ];
+  layers.forEach(({y,w,h}, i) => {
+    const id='tier-'+i;
+    const start=1.05+i*.39;
+    add(id,'cone',{parent:'tree',size:[w,h,w],position:[0,y,0],color:['#41916c','#4d9a6f','#519e73','#62a66e','#7bb376'][i],glyphs:'.:/\\^*',samples:1250,ruffle:.19});
+    motion(id,'scale',[[0,[.01,.01,.01]],[start,[.01,.01,.01]],[start+.72,[1,1,1],'pop']]);
+    motion(id,'position',[[0,[0,.34,0]],[start,[0,.34,0]],[start+.72,[0,y,0],'pop']]);
+    motion(id,'rotation',[[0,[0,i%2 ? 280 : -280,0]],[start,[0,i%2 ? 280 : -280,0]],[start+.72,[0,0,0],'smooth']]);
+  });
+  const colors=['#ffd386','#ff858e','#b2dff4','#e6a3de','#ffb478'];
+  layers.forEach(({y,w,h},i) => {
+    const count=10-i;
+    for(let j=0;j<count;j++) {
+      const angle=tau*j/count+i*.52;
+      const size=.095+((j+i)%3)*.025;
+      const radius=w*(j%2 ? .43 : .47);
+      const start=2.85+i*.13+j*.026;
+      const id='bulb-'+i+'-'+j;
+      add(id,'sphere',{parent:'tree',size:[size,size*1.03,size],position:[Math.cos(angle)*radius,y-h*.34,Math.sin(angle)*radius],color:colors[(j+2*i)%colors.length],glyphs:'.:o@',emission:.62,samples:52});
+      motion(id,'scale',[[0,[.01,.01,.01]],[start,[.01,.01,.01]],[start+.30,[1,1,1],'pop']]);
+    }
+  });
+  add('top','group',{parent:'tree',position:[0,4.16,0]});
+  motion('top','scale',[[0,[.01,.01,.01]],[3.56,[.01,.01,.01]],[4,[1,1,1],'pop']]);
+  add('star-heart','sphere',{parent:'top',size:[.26,.26,.26],color:'#ffdd86',glyphs:'.:+*',emission:.78,samples:95});
+  for(let i=0;i<5;i++) {
+    const a=i*tau/5;
+    add('ray-'+i,'cone',{parent:'top',size:[.14,.29,.14],position:[-Math.sin(a)*.15,Math.cos(a)*.15,0],rotation:[0,0,a*180/Math.PI],color:'#ffd576',glyphs:'.:+*',emission:.72,samples:62});
+  }
+  [[-1.55,.65,.87],[-.70,1.31,.62],[1.31,.82,.92],[1.70,-.38,.72],[.03,1.72,.62]].forEach(([x,z,s],i) => {
+    add('snow-'+i,'sphere',{size:[s,.15,s*.70],position:[x,-.025,z],color:'#b6d0d4',glyphs:'.:~',samples:130});
+  });
+  return {
+    version:1,title:'눈 내리는 크리스마스트리',duration:13,loopFrom:4,
+    background:'#0a1713',camera:{target:[0,2.21,0],distance:9.35,yaw:13,pitch:8,fov:38},
+    atmosphere:{type:'snow',count:155,color:'#d5e7df'},
+    objects,timeline
+  };
+}
+
+function record(value,path) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(path+'는 객체여야 해요.');
+  return value;
+}
+function number(value,min,max,path) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    throw new Error(path+'에는 '+min+'~'+max+' 사이의 숫자를 넣어 주세요.');
+  }
+  return value;
+}
+function vector(value,min,max,path) {
+  if (!Array.isArray(value) || value.length !== 3) throw new Error(path+'에는 숫자 3개가 필요해요.');
+  return value.map((n,i) => number(n,min,max,path+'['+i+']'));
+}
+function color(value,path) {
+  if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error(path+'에는 #AABBCC 형식의 색을 넣어 주세요.');
+  return value;
+}
+
+function compile(input) {
+  const raw = record(input,'장면');
+  if(raw.version !== 1) throw new Error('지원하는 JSON 형식은 version 1이에요.');
+  if(typeof raw.title !== 'string' || !raw.title.trim() || raw.title.length > 100) throw new Error('title에는 1~100자의 장면 이름을 넣어 주세요.');
+  const duration = number(raw.duration,.25,120,'duration');
+  const loopFrom = raw.loopFrom === undefined ? null : number(raw.loopFrom,0,duration-.05,'loopFrom');
+  if(!Array.isArray(raw.objects) || !raw.objects.length || raw.objects.length > 160) throw new Error('objects에 물체를 1~160개 넣어 주세요.');
+  const nodes = new Map();
+  let samples = 0;
+  for(const item of raw.objects) {
+    const object=record(item,'objects 항목');
+    const {id,shape}=object;
+    if(typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,48}$/.test(id) || nodes.has(id)) throw new Error('objects의 id는 서로 다른 영문·숫자·하이픈·밑줄로 입력해 주세요.');
+    if(!supported.has(shape)) throw new Error(id+'의 shape을 지원하지 않아요. '+Array.from(supported).join(', '));
+    const glyphs=object.glyphs ?? '.:-+*#@';
+    if(typeof glyphs !== 'string' || !/^[!-~]{1,12}$/.test(glyphs)) throw new Error(id+'의 glyphs에는 ASCII 문자 1~12개를 넣어 주세요.');
+    const count=shape === 'group' ? 0 : number(object.samples ?? 650,24,2500,id+'.samples');
+    if(!Number.isInteger(count)) throw new Error(id+'.samples는 정수여야 해요.');
+    samples += count;
+    if(samples > 36000) throw new Error('장면 전체의 samples 합계는 36,000 이하여야 해요.');
+    const size=vector(object.size ?? [1,1,1],.002,50,id+'.size');
+    const ruffle=number(object.ruffle ?? 0,0,.4,id+'.ruffle');
+    const material=color(object.color ?? '#a7c8a9',id+'.color');
+    const emission=number(object.emission ?? 0,0,1,id+'.emission');
+    const aura=number(object.aura ?? 0,0,1,id+'.aura');
+    let reveal=null;
+    if(object.reveal !== undefined) {
+      const r=object.reveal;
+      if(!Array.isArray(r) || r.length!==2) throw new Error(id+'.reveal에는 시작과 종료 시간 두 개가 필요해요.');
+      const start=number(r[0],0,duration-.01,id+'.reveal 시작');
+      reveal=[start,number(r[1],start+.01,duration,id+'.reveal 종료')];
+    }
+    nodes.set(id,{
+      id,parent:object.parent,
+      position:vector(object.position ?? [0,0,0],-100,100,id+'.position'),
+      rotation:vector(object.rotation ?? [0,0,0],-36000,36000,id+'.rotation'),
+      scale:vector(object.scale ?? [1,1,1],0,20,id+'.scale'),
+      shape,size,count,ruffle,track:{},glyphs,material,emission,aura,reveal
+    });
+  }
+  const ordered=[];
+  const state=new Map();
+  function visit(node) {
+    if(state.get(node.id) === 2) return;
+    if(state.get(node.id) === 1) throw new Error('parent 연결이 순환하고 있어요. '+node.id+'를 확인해 주세요.');
+    state.set(node.id,1);
+    if(node.parent !== undefined) {
+      if(typeof node.parent !== 'string' || !nodes.has(node.parent)) throw new Error(node.id+'의 parent가 objects에 없어요.');
+      visit(nodes.get(node.parent));
+    }
+    ordered.push(node);
+    state.set(node.id,2);
+  }
+  nodes.forEach(visit);
+
+  const timeline=raw.timeline ?? [];
+  if(!Array.isArray(timeline) || timeline.length > 360) throw new Error('timeline에는 최대 360개의 동작을 넣을 수 있어요.');
+  for(const item of timeline) {
+    const entry=record(item,'timeline 항목');
+    const node=nodes.get(entry.id);
+    const prop=entry.property;
+    if(!node || !tracks.has(prop) || node.track[prop]) throw new Error('timeline의 id와 property를 확인해 주세요. 물체의 같은 속성에는 동작을 한 번만 정의할 수 있어요.');
+    if(!Array.isArray(entry.frames) || !entry.frames.length || entry.frames.length > 60) throw new Error(entry.id+'의 frames에는 1~60개의 키프레임을 넣어 주세요.');
+    let prior=-1;
+    const bounds=prop==='scale' ? [0,20] : prop==='rotation' ? [-36000,36000] : [-100,100];
+    node.track[prop]=entry.frames.map(frame => {
+      if(!Array.isArray(frame) || frame.length < 2 || frame.length > 3) throw new Error(entry.id+'의 키프레임 형식은 [초, [x,y,z], easing]이에요.');
+      const time=number(frame[0],0,duration,'키프레임 초');
+      if(time <= prior) throw new Error(entry.id+'의 키프레임 시간은 순서대로 증가해야 해요.');
+      prior=time;
+      const curve=frame[2] ?? 'linear';
+      if(!Object.hasOwn(easing,curve)) throw new Error('easing은 linear, smooth, pop, step 중 하나여야 해요.');
+      return [time,vector(frame[1],...bounds,entry.id+' 키프레임'),curve];
+    });
+  }
+
+  const camera=record(raw.camera ?? {},'camera');
+  const lens={
+    target:vector(camera.target ?? [0,1,0],-100,100,'camera.target'),
+    distance:number(camera.distance ?? 7,.2,120,'camera.distance'),
+    yaw:radians(number(camera.yaw ?? 18,-360,360,'camera.yaw')),
+    pitch:radians(number(camera.pitch ?? 12,-85,85,'camera.pitch')),
+    focal:Math.min(canvasHeight,canvasWidth*1.16)/(2*Math.tan(radians(number(camera.fov ?? 38,15,85,'camera.fov'))/2))
+  };
+  const background=color(raw.background ?? '#0a1713','background');
+  let atmosphere=null;
+  if(raw.atmosphere !== undefined) {
+    const a=record(raw.atmosphere,'atmosphere');
+    if(a.type !== 'snow') throw new Error('atmosphere.type은 snow를 지원해요.');
+    const count=number(a.count ?? 100,0,350,'atmosphere.count');
+    if(!Number.isInteger(count)) throw new Error('atmosphere.count는 정수여야 해요.');
+    atmosphere={color:color(a.color ?? '#d5e7df','atmosphere.color'),count};
+  }
+  let bloom=null;
+  if(raw.bloom !== undefined) {
+    const b=record(raw.bloom,'bloom');
+    bloom={
+      strength:number(b.strength ?? .7,0,1,'bloom.strength'),
+      radius:number(b.radius ?? 46,8,120,'bloom.radius'),
+      wash:number(b.wash ?? .3,0,1,'bloom.wash'),
+      tint:color(b.tint ?? '#dfb66e','bloom.tint')
+    };
+  }
+  for(const node of ordered) {
+    node.points=buildPoints(node);
+    node.shades=makeShades(node.material,node.emission);
+    if(node.shape=== 'foliage' && bloom) node.litShades=makeShades(warmColor(node.material,bloom.tint),0);
+  }
+  return {title:raw.title,duration,loopFrom,nodes:ordered,lens,background,atmosphere,bloom};
+}
+
+function warmColor(base,tint) {
+  const channels=[1,3,5].map(i=>Math.round(mixed(parseInt(base.slice(i,i+2),16),parseInt(tint.slice(i,i+2),16),.47)));
+  return '#'+channels.map(n=>n.toString(16).padStart(2,'0')).join('');
+}
+
+function makeShades(hex,emission) {
+  const rgb=[1,3,5].map(i => parseInt(hex.slice(i,i+2),16));
+  return Array.from({length:16},(_,i) => {
+    const diffuse=.28+.83*i/15;
+    const multiplier=mixed(diffuse,1.12,emission*.78);
+    return 'rgb('+rgb.map(n => Math.round(clamp(n*multiplier,0,255))).join(',')+')';
+  });
+}
+
+function buildPoints(node) {
+  const {shape,size,count,ruffle}=node;
+  const [width,height,depth]=size;
+  const points=new Float32Array(count*6);
+  let seed=13237;
+  for(const letter of node.id) seed=(Math.imul(seed,31)+letter.charCodeAt(0))>>>0;
+  function random() {
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  }
+  for(let i=0;i<count;i++) {
+    const u=random(),v=random(),angle=tau*random();
+    const c=Math.cos(angle),s=Math.sin(angle);
+    let x,y,z,nx,ny,nz;
+    if(shape==='box') {
+      const face=i%6;
+      const axis=Math.floor(face/2);
+      const side=face%2 ? 1 : -1;
+      const coords=[u-.5,v-.5,random()-.5];
+      coords[axis]=side*.5;
+      [x,y,z]=coords;
+      nx=axis===0 ? side : 0; ny=axis===1 ? side : 0; nz=axis===2 ? side : 0;
+    } else if(shape==='foliage') {
+      const heightFraction=1-(1-u)**.64;
+      const tip=1-heightFraction;
+      const branch=Math.max(0,Math.cos(angle*9+heightFraction*9+v*1.7));
+      const texture=1+ruffle*(branch*.8-.3+(random()-.5)*1.1);
+      const radius=.49*tip**.9*texture*(.72+.3*random());
+      x=c*radius; z=s*radius;
+      y=heightFraction-.5-(v-.5)*.075*tip;
+      nx=c; ny=.27+v*.4; nz=s;
+    } else if(shape==='sphere') {
+      y=u-.5;
+      const circle=Math.sqrt(1-4*y*y);
+      x=c*circle/2; z=s*circle/2;
+      nx=x; ny=y; nz=z;
+    } else if(shape==='torus') {
+      const cross=u*tau;
+      const ring=.36+.12*Math.cos(cross);
+      x=ring*c; y=.5*Math.sin(cross); z=ring*s;
+      nx=Math.cos(cross)*c; ny=.24*Math.sin(cross); nz=Math.cos(cross)*s;
+    } else {
+      const cone=shape==='cone';
+      const cap=v<(cone ? .12 : .24);
+      const along=cone ? 1-Math.sqrt(1-u) : u;
+      const radius=cap ? .5*Math.sqrt(u) : (cone ? (1-along)*.5 : .5);
+      const texture=1+ruffle*(.55*Math.sin(angle*8+along*8)+.45*(random()*2-1));
+      const top=!cone && i%2===0;
+      x=c*radius*texture; z=s*radius*texture;
+      y=cap ? (top ? .5 : -.5) : along-.5;
+      nx=cap ? 0 : c; ny=cap ? (top ? 1 : -1) : (cone ? .5 : 0); nz=cap ? 0 : s;
+    }
+    points.set([x*width,y*height,z*depth,nx/width,ny/height,nz/depth],i*6);
+  }
+  return points;
+}
+
+function poseAt(node,property,time) {
+  const frames=node.track[property];
+  if(!frames || time < frames[0][0]) return node[property];
+  for(let i=1;i<frames.length;i++) {
+    const [end,b,curve]=frames[i];
+    if(time >= end) continue;
+    const [start,a]=frames[i-1];
+    const progress=easing[curve]((time-start)/(end-start));
+    return a.map((n,axis) => mixed(n,b[axis],progress));
+  }
+  return frames[frames.length-1][1];
+}
+
+function transform(node,time) {
+  const [x,y,z]=poseAt(node,'position',time);
+  const [rx,ry,rz]=poseAt(node,'rotation',time).map(radians);
+  const [sx,sy,sz]=poseAt(node,'scale',time);
+  const a=Math.cos(rx), b=Math.sin(rx), c=Math.cos(ry), d=Math.sin(ry), e=Math.cos(rz), f=Math.sin(rz);
+  return [
+    (e*c)*sx,(e*d*b-f*a)*sy,(e*d*a+f*b)*sz,x,
+    (f*c)*sx,(f*d*b+e*a)*sy,(f*d*a-e*b)*sz,y,
+    -d*sx,c*b*sy,c*a*sz,z
+  ];
+}
+
+function combine(left,right) {
+  const matrix=new Array(12);
+  for(let i=0;i<12;i+=4) {
+    for(let j=0;j<4;j++) {
+      matrix[i+j]=left[i]*right[j]+left[i+1]*right[4+j]+left[i+2]*right[8+j]+(j===3 ? left[i+3] : 0);
+    }
+  }
+  return matrix;
+}
+
+function normalMatrix(matrix) {
+  const [a,b,c,,d,e,f,,g,h,i]=matrix;
+  const cofactor=[e*i-f*h,f*g-d*i,d*h-e*g,c*h-b*i,a*i-c*g,b*g-a*h,b*f-c*e,c*d-a*f,a*e-b*d];
+  const det=a*cofactor[0]+b*cofactor[1]+c*cofactor[2];
+  return det>0 ? cofactor : cofactor.map(n => -n);
+}
+
+function drawAtmosphere(atmosphere,time) {
+  if(!atmosphere) return;
+  ctx.fillStyle=atmosphere.color;
+  for(let i=0;i<atmosphere.count;i++) {
+    const x=(i*183.27+canvasWidth+Math.sin(i+time*.8)*15+time*(i%5+1)*2)%canvasWidth;
+    const y=(i*123.41+time*(10+i%29))%canvasHeight;
+    ctx.globalAlpha=.18+(i%7)*.047;
+    ctx.fillText(i%8===0 ? '+' : '.',x,y);
+  }
+  ctx.globalAlpha=1;
+}
+
+function radialBloom(x,y,radius,tint,opacity) {
+  const glow=ctx.createRadialGradient(x,y,0,x,y,radius);
+  const alpha=clamp(opacity,0,1);
+  glow.addColorStop(0,tint+Math.round(alpha*255).toString(16).padStart(2,'0'));
+  glow.addColorStop(.38,tint+Math.round(alpha*86).toString(16).padStart(2,'0'));
+  glow.addColorStop(1,tint+'00');
+  ctx.fillStyle=glow;
+  ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+}
+
+function paintBloom(bloom,count) {
+  if(!bloom || bloom.strength<=0) return 0;
+  let power=0;
+  const lights=new Map();
+  for(let i=0;i<count;i++) {
+    const index=occupied[i];
+    const material=materialBuffer[index];
+    if(material.emission>=.55 && toneBuffer[index]>7) power+=material.emission;
+    if(!material.aura) continue;
+    const x=(index%columns+.5)*cellWidth,y=(Math.floor(index/columns)+.5)*cellHeight;
+    const light=lights.get(material) ?? {x:0,y:0,count:0};
+    light.x+=x;
+    light.y+=y;
+    light.count++;
+    lights.set(material,light);
+  }
+  if(power>0 && bloom.wash>0) {
+    radialBloom(canvasWidth*.5,canvasHeight*.53,canvasWidth*.72,bloom.tint,
+      bloom.strength*bloom.wash*clamp(power/92,0,1));
+  }
+  for(const [material,{x,y,count:cells}] of lights) {
+    const amount=clamp(cells/4,.26,1);
+    radialBloom(x/cells,y/cells,bloom.radius*(.28+.83*material.aura),material.material,
+      bloom.strength*material.aura*amount*.68);
+  }
+  return clamp(power/92,0,1)*bloom.strength;
+}
+
+function render(scene,time,ambientTime) {
+  ctx.fillStyle=scene.background;
+  ctx.fillRect(0,0,canvasWidth,canvasHeight);
+  const gradient=ctx.createRadialGradient(canvasWidth*.5,canvasHeight*.48,0,canvasWidth*.5,canvasHeight*.48,canvasWidth*.45);
+  gradient.addColorStop(0,'rgba(102, 167, 135, .15)');
+  gradient.addColorStop(1,'rgba(102, 167, 135, 0)');
+  ctx.fillStyle=gradient;
+  ctx.fillRect(0,0,canvasWidth,canvasHeight);
+  ctx.font='11px Consolas,monospace';
+  ctx.textBaseline='middle';
+  ctx.textAlign='center';
+  drawAtmosphere(scene.atmosphere,ambientTime);
+
+  depthBuffer.fill(Infinity);
+  let occupiedCount=0;
+  const world=new Map();
+  const {target,distance,yaw,pitch,focal}=scene.lens;
+  const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+  const eye=[target[0]+distance*sy*cp,target[1]+distance*sp,target[2]+distance*cy*cp];
+  for(const node of scene.nodes) {
+    const local=transform(node,time);
+    const m=node.parent===undefined ? local : combine(world.get(node.parent),local);
+    world.set(node.id,m);
+    if(!node.points.length || Math.max(Math.abs(m[0]),Math.abs(m[1]),Math.abs(m[2]),Math.abs(m[4]),Math.abs(m[5]),Math.abs(m[6]),Math.abs(m[8]),Math.abs(m[9]),Math.abs(m[10])) < .026) continue;
+    const normals=normalMatrix(m);
+    const p=node.points;
+    const reveal=node.reveal;
+    const needles=node.shape==='foliage';
+    const frontier=reveal ? (time-reveal[0])/(reveal[1]-reveal[0]) : 2;
+    if(frontier<0) continue;
+    for(let i=0;i<p.length;i+=6) {
+      const grain=((Math.imul(i+11,1597334677)>>>22)/1023)-.5;
+      const edge=frontier-(p[i+1]/node.size[1]+.5)+grain*.044;
+      if(reveal && edge<0) continue;
+      const x=m[0]*p[i]+m[1]*p[i+1]+m[2]*p[i+2]+m[3]-target[0];
+      const y=m[4]*p[i]+m[5]*p[i+1]+m[6]*p[i+2]+m[7]-target[1];
+      const z=m[8]*p[i]+m[9]*p[i+1]+m[10]*p[i+2]+m[11]-target[2];
+      const projectedZ=sy*x+cy*z;
+      const depth=distance-sp*y-cp*projectedZ;
+      if(depth <= .15) continue;
+      const col=Math.floor((canvasWidth*.5+focal*(cy*x-sy*z)/depth)/cellWidth);
+      const row=Math.floor((canvasHeight*.5-focal*(cp*y-sp*projectedZ)/depth)/cellHeight);
+      if(col<0 || row<0 || col>=columns || row>=rows) continue;
+      const index=row*columns+col;
+      if(depth>=depthBuffer[index]) continue;
+      if(depthBuffer[index]===Infinity) occupied[occupiedCount++]=index;
+      depthBuffer[index]=depth;
+      materialBuffer[index]=node;
+      const nx=normals[0]*p[i+3]+normals[1]*p[i+4]+normals[2]*p[i+5];
+      const ny=normals[3]*p[i+3]+normals[4]*p[i+4]+normals[5]*p[i+5];
+      const nz=normals[6]*p[i+3]+normals[7]*p[i+4]+normals[8]*p[i+5];
+      const norm=Math.hypot(nx,ny,nz)||1;
+      const lambert=clamp((-.46*nx+.66*ny+.59*nz)/norm,0,1);
+      const facing=clamp((nx*eye[0]+ny*eye[1]+nz*eye[2]-nx*(x+target[0])-ny*(y+target[1])-nz*(z+target[2]))/(norm*depth),0,1);
+      const fresh=reveal && frontier<1.08 ? clamp(1-edge/.067,0,1) : 0;
+      const shading=.11+.61*lambert+.18*facing+.13*clamp((distance-depth)/distance+.5,0,1)+.20*node.emission;
+      toneBuffer[index]=Math.round(15*clamp(shading+(needles ? grain*.34+.27*fresh+.08 : 0),0,1));
+      const glyphTone=needles ? clamp(.43+(toneBuffer[index]/15-.5)*.32+grain*.87,0,.98) : toneBuffer[index]/15;
+      glyphBuffer[index]=Math.round(glyphTone*(node.glyphs.length-1));
+    }
+  }
+  const warmth=paintBloom(scene.bloom,occupiedCount);
+  for(let i=0;i<occupiedCount;i++) {
+    const index=occupied[i];
+    const material=materialBuffer[index];
+    const light=toneBuffer[index];
+    const warm=material.litShades && warmth>((Math.imul(index+31,1597334677)>>>24)/255)*1.65;
+    ctx.fillStyle=(warm ? material.litShades : material.shades)[light];
+    const glowing=scene.bloom && scene.bloom.strength>0 && material.emission>=.60 && light>=9;
+    if(glowing) {
+      ctx.shadowColor=material.material;
+      ctx.shadowBlur=scene.bloom.strength*(2+material.emission*4);
+    }
+    ctx.fillText(material.glyphs[glyphBuffer[index]],(index%columns+.5)*cellWidth,(Math.floor(index/columns)+.5)*cellHeight);
+    if(glowing) ctx.shadowBlur=0;
+  }
+}
+
+const sampleData=demoScene();
+const prefersReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const seek=byId('seek');
+const play=byId('play');
+const drop=byId('drop');
+const fileInput=byId('file');
+let scene, time=0, ambientTime=0, playing=false, request=0, dirty=true;
+let previousTimestamp, lastDraw;
+let displayTime;
+const codeWindow=byId('reel-code-window');
+const codeStream=byId('reel-code');
+const codeProgress=byId('reel-code-time');
+const codeToken=/"(?:\\.|[^"\\])*"\s*(?=:)|"(?:\\.|[^"\\])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|\b(?:true|false|null)\b/g;
+let codeTime=0;
+let codeLines=[];
+let shownLineCount=0;
+
+function formatSceneJson(value,depth=0) {
+  const compact=JSON.stringify(value);
+  if(value===null || typeof value!=='object' || compact.length+depth*2<=67) return compact;
+  const indent='  '.repeat(depth);
+  const child='  '+indent;
+  if(Array.isArray(value)) {
+    return '[\n'+value.map(item=>child+formatSceneJson(item,depth+1)).join(',\n')+'\n'+indent+']';
+  }
+  return '{\n'+Object.entries(value).map(([key,item])=>child+JSON.stringify(key)+': '+formatSceneJson(item,depth+1)).join(',\n')+'\n'+indent+'}';
+}
+
+function highlightedLine(line,active) {
+  const row=document.createElement('span');
+  row.className=active ? 'code-line code-active' : 'code-line';
+  let offset=0;
+  for(const match of line.matchAll(codeToken)){
+    const token=match[0];
+    row.append(line.slice(offset,match.index));
+    const part=document.createElement('span');
+    part.className='token-'+(token[0]==='"' ? (line[match.index+token.length]===':' ? 'key' : 'string')
+      : /[0-9-]/.test(token[0]) ? 'number' : 'literal');
+    part.textContent=token;
+    row.append(part);
+    offset=match.index+token.length;
+  }
+  row.append(line.slice(offset));
+  return row;
+}
+
+function updateCodePlayback() {
+  const total=codeLines.length;
+  const count=codeTime>=scene.duration ? total : Math.max(1,Math.floor(codeTime/scene.duration*total));
+  if(count===shownLineCount) return;
+  const fragment=document.createDocumentFragment();
+  const first=Math.max(0,count-17);
+  for(let i=first;i<count;i++) fragment.append(highlightedLine(codeLines[i],i===count-1));
+  codeStream.replaceChildren(fragment);
+  codeWindow.scrollTop=codeWindow.scrollHeight;
+  codeProgress.textContent=count+' / '+total;
+  shownLineCount=count;
+}
+
+function message(text,error=false) {
+  byId('status').textContent=text;
+  byId('status').classList.toggle('error',error);
+}
+function updateControls() {
+  const next=time.toFixed(1);
+  if(next!==displayTime) {
+    seek.value=String(time);
+    seek.setAttribute('aria-valuetext',next+'초');
+    byId('clock').value=next+' / '+Number(scene.duration.toFixed(2))+'초';
+    displayTime=next;
+  }
+  const label=playing ? '일시정지' : '재생';
+  if(play.textContent!==label) play.textContent=label;
+  updateCodePlayback();
+}
+function load(raw,origin,start=0) {
+  const candidate=compile(raw);
+  scene=candidate;
+  time=start;
+  ambientTime=start;
+  codeLines=formatSceneJson(raw).split('\n');
+  codeTime=prefersReduced ? scene.duration : start;
+  shownLineCount=0;
+  playing=!prefersReduced;
+  displayTime=undefined;
+  seek.max=String(scene.duration);
+  byId('title').textContent=scene.title;
+  byId('mode').textContent='9:16 · '+(scene.loopFrom===null ? '한 번 재생' : '반복 재생');
+  canvas.setAttribute('aria-label',scene.title+' 3D 아스키 애니메이션');
+  byId('json').textContent=JSON.stringify(raw,null,2);
+  message(origin);
+  dirty=true;
+  updateControls();
+}
+
+async function openFile(file) {
+  const current=++request;
+  if(!file) return;
+  try {
+    if(file.size>512*1024) throw new Error('512 KB 이하의 JSON 파일을 선택해 주세요.');
+    const data=(await file.text()).replace(/^\uFEFF/,'');
+    if(current!==request) return;
+    let raw;
+    try { raw=JSON.parse(data); }
+    catch { throw new Error('JSON 문법을 읽을 수 없어요. 따옴표와 쉼표를 확인해 주세요.'); }
+    load(raw,file.name+' 열기 완료');
+  } catch(error) {
+    if(current===request) message(error.message,true);
+  }
+}
+
+function frame(timestamp) {
+  const delta=previousTimestamp===undefined ? 0 : Math.min(.12,(timestamp-previousTimestamp)/1000);
+  previousTimestamp=timestamp;
+  if(playing) {
+    time+=delta;
+    ambientTime+=delta;
+    codeTime=Math.min(scene.duration,codeTime+delta);
+    if(time>=scene.duration) {
+      if(scene.loopFrom===null) { time=scene.duration; playing=false; }
+      else time=scene.loopFrom+(time-scene.duration)%(scene.duration-scene.loopFrom);
+    }
+    dirty=true;
+  }
+  if(dirty && (lastDraw===undefined || timestamp-lastDraw>=30)) {
+    render(scene,time,ambientTime);
+    updateControls();
+    dirty=false;
+    lastDraw=timestamp;
+  }
+  requestAnimationFrame(frame);
+}
+function reset() {
+  time=0;
+  ambientTime=0;
+  codeTime=0;
+  playing=true;
+  dirty=true;
+  updateControls();
+}
+
+byId('choose').addEventListener('click',()=>fileInput.click());
+fileInput.addEventListener('change',()=> {
+  openFile(fileInput.files[0]);
+  fileInput.value='';
+});
+for(const event of ['dragenter','dragover']) {
+  drop.addEventListener(event,e=>{e.preventDefault();drop.classList.add('active');});
+}
+drop.addEventListener('dragleave',e=>{if(!drop.contains(e.relatedTarget)) drop.classList.remove('active');});
+drop.addEventListener('drop',e=>{
+  e.preventDefault();
+  drop.classList.remove('active');
+  if(e.dataTransfer.files.length>1) {++request;message('JSON 파일을 한 개씩 올려 주세요.',true);return;}
+  openFile(e.dataTransfer.files[0]);
+});
+byId('sample').addEventListener('click',()=>{++request;load(sampleData,'내장 크리스마스트리 샘플');});
+byId('download').addEventListener('click',()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(sampleData,null,2)],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='christmas-tree.scene.json';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+play.addEventListener('click',()=>{
+  if(!playing && time>=scene.duration) {
+    if(scene.loopFrom===null) {reset();return;}
+    time=scene.loopFrom;
+  }
+  playing=!playing;
+  dirty=true;
+  updateControls();
+});
+byId('restart').addEventListener('click',reset);
+seek.addEventListener('input',()=>{
+  time=Number(seek.value);
+  ambientTime=time;
+  if(codeTime<scene.duration) codeTime=time;
+  playing=false;
+  dirty=true;
+  displayTime=undefined;
+  updateControls();
+});
+
+load(sampleData,'내장 크리스마스트리 샘플');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
