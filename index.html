@@ -61,6 +61,14 @@ summary{cursor:pointer;padding:11px 16px;color:#dbe3c9;font-size:.875rem}
 pre{margin:0;max-height:250px;padding:6px 16px 16px;overflow:auto;color:#b6d8bf;font: .8rem/1.6 Consolas,monospace;tab-size:2}
 @media(max-width:830px){.shell{width:calc(100% - 36px)}main{grid-template-columns:1fr;gap:22px;padding:22px 0}aside{padding:0}.intro{max-width:none;margin-bottom:16px}.drop{padding:15px;display:flex;flex-wrap:wrap;justify-content:center}.status{min-height:0}}
 @media(max-width:440px){.shell{width:calc(100% - 22px)}.controls{padding:8px;gap:6px}.controls .button{padding:6px 8px;min-height:36px;font-size:.8rem}.viewer-head{padding:9px 11px}.mode{font-size:.67rem}}
+html.is-theater{overflow:hidden}
+.sample-actions .button{min-width:0;padding-inline:11px}
+.file-view-actions{display:flex;flex-wrap:wrap;gap:8px}
+.canvas-wrap.is-expanded{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:#0a1713}
+.canvas-wrap.is-expanded canvas{min-width:0;min-height:0;object-fit:contain}
+.exit-fullscreen{position:absolute;z-index:1;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));min-width:44px;min-height:44px;border-color:#869b89;background:#1c2f26;color:#fff}
+.exit-fullscreen:hover{background:#30483a}
+.exit-fullscreen[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -78,14 +86,19 @@ pre{margin:0;max-height:250px;padding:6px 16px 16px;overflow:auto;color:#b6d8bf;
 </div>
 <div class="sample-actions">
   <button class="button secondary" id="sample" type="button">샘플 재생</button>
+  <div class="file-view-actions">
   <button class="button secondary" id="download" type="button">샘플 JSON 받기</button>
+  <button class="button secondary" id="enter-fullscreen" type="button" aria-controls="animation-stage" aria-expanded="false">전체 화면 보기</button>
+  </div>
 </div>
 <output class="status" id="status" aria-live="polite"></output>
 </aside>
 <section class="viewer" aria-label="3D 아스키 재생 화면">
 <div class="viewer-head"><h2 class="scene-title" id="title"></h2><span class="mode" id="mode"></span></div>
 <div class="reel" id="reel" aria-label="9:16 릴스 프레임">
-  <div class="canvas-wrap"><canvas id="canvas" width="540" height="672" role="img" aria-label="컬러 문자로 그린 3D 애니메이션"></canvas></div>
+  <div class="canvas-wrap" id="animation-stage"><canvas id="canvas" width="540" height="672" role="img" aria-label="컬러 문자로 그린 3D 애니메이션"></canvas>
+    <button class="button exit-fullscreen" id="exit-fullscreen" type="button" hidden>돌아가기</button>
+  </div>
   <section class="code-playback" aria-labelledby="reel-code-title">
     <div class="code-head"><h3 id="reel-code-title">장면 JSON</h3><span class="code-time" id="reel-code-time"></span></div>
     <pre id="reel-code-window" aria-label="순서대로 출력되는 JSON"><code id="reel-code"></code></pre>
@@ -107,6 +120,9 @@ pre{margin:0;max-height:250px;padding:6px 16px 16px;overflow:auto;color:#b6d8bf;
 const byId = id => document.getElementById(id);
 const canvas = byId('canvas');
 const ctx = canvas.getContext('2d');
+const animationStage = byId('animation-stage');
+const fullscreenButton = byId('enter-fullscreen');
+const returnButton = byId('exit-fullscreen');
 const canvasWidth = canvas.width;
 const canvasHeight = canvas.height;
 const cellWidth = 7;
@@ -727,6 +743,73 @@ byId('download').addEventListener('click',()=>{
   link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
+let nativeFullscreen = false;
+
+function showExpandedAnimation(expanded) {
+  animationStage.classList.toggle('is-expanded',expanded);
+  document.documentElement.classList.toggle('is-theater',expanded);
+  fullscreenButton.setAttribute('aria-expanded',String(expanded));
+  returnButton.hidden=!expanded;
+  if(expanded) {
+    animationStage.setAttribute('role','dialog');
+    animationStage.setAttribute('aria-modal','true');
+    animationStage.setAttribute('aria-label','전체 화면 애니메이션');
+    returnButton.focus();
+  } else {
+    animationStage.removeAttribute('role');
+    animationStage.removeAttribute('aria-modal');
+    animationStage.removeAttribute('aria-label');
+    fullscreenButton.focus();
+  }
+}
+
+fullscreenButton.addEventListener('click',async ()=>{
+  showExpandedAnimation(true);
+  if(!playing) play.click();
+  if(!animationStage.requestFullscreen) return;
+  try {
+    await animationStage.requestFullscreen();
+    if(returnButton.hidden && document.fullscreenElement===animationStage) {
+      await document.exitFullscreen();
+    }
+  } catch {
+    // Keep the viewport-filling view when browser fullscreen is unavailable.
+  }
+});
+
+returnButton.addEventListener('click',async ()=>{
+  if(document.fullscreenElement===animationStage) {
+    try {
+      await document.exitFullscreen();
+    } catch {
+      return;
+    }
+    nativeFullscreen=false;
+  }
+  if(!returnButton.hidden) showExpandedAnimation(false);
+});
+
+document.addEventListener('fullscreenchange',()=>{
+  if(document.fullscreenElement===animationStage) {
+    nativeFullscreen=true;
+    if(!returnButton.hidden) returnButton.focus();
+  } else if(nativeFullscreen) {
+    nativeFullscreen=false;
+    if(!returnButton.hidden) showExpandedAnimation(false);
+  }
+});
+
+document.addEventListener('keydown',event=>{
+  if(returnButton.hidden) return;
+  if(event.key==='Tab') {
+    event.preventDefault();
+    returnButton.focus();
+  } else if(event.key==='Escape' && document.fullscreenElement!==animationStage) {
+    event.preventDefault();
+    showExpandedAnimation(false);
+  }
+});
+
 play.addEventListener('click',()=>{
   if(!playing && time>=scene.duration) {
     if(scene.loopFrom===null) {reset();return;}
